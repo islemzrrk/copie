@@ -18,7 +18,10 @@ export default function Navbar() {
           <ThemeToggle />
           {user ? (
             <>
+              <NavLink to="/dashboard" className="btn btn-ghost btn-sm">Tableau de bord</NavLink>
               {user.role === 'admin' && <NavLink to="/admin" className="btn btn-ghost btn-sm">Administration</NavLink>}
+              {user.role === 'etudiant' && <NavLink to="/courses" className="btn btn-ghost btn-sm">Cours</NavLink>}
+              {user.role === 'enseignant' && <NavLink to="/my-courses" className="btn btn-ghost btn-sm">Mes cours</NavLink>}
               <NavLink to="/profile" className="btn btn-ghost btn-sm">Mon profil</NavLink>
               <button type="button" className="btn btn-primary btn-sm" onClick={logout}>Se déconnecter</button>
             </>

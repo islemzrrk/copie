@@ -6,6 +6,14 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Profile from './pages/Profile';
 import Admin from './pages/Admin';
+import Courses from './pages/Courses';
+import CourseDetail from './pages/CourseDetail';
+import MyCourses from './pages/MyCourses';
+import CourseEditor from './pages/CourseEditor';
+import QuizEditor from './pages/QuizEditor';
+import QuizPlayer from './pages/QuizPlayer';
+import Dashboard from './pages/Dashboard';
+import RequireRole from './components/RequireRole';
 
 function NotFound() {
   return (
@@ -31,6 +39,14 @@ export default function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/dashboard" element={<RequireRole><Dashboard /></RequireRole>} />
+          <Route path="/courses" element={<RequireRole roles={['etudiant', 'admin']}><Courses /></RequireRole>} />
+          <Route path="/courses/:id" element={<RequireRole><CourseDetail /></RequireRole>} />
+          <Route path="/my-courses" element={<RequireRole roles={['enseignant']}><MyCourses /></RequireRole>} />
+          <Route path="/my-courses/new" element={<RequireRole roles={['enseignant']}><CourseEditor /></RequireRole>} />
+          <Route path="/my-courses/:id/edit" element={<RequireRole roles={['enseignant']}><CourseEditor /></RequireRole>} />
+          <Route path="/my-courses/:courseId/quizzes/:quizId" element={<RequireRole roles={['enseignant']}><QuizEditor /></RequireRole>} />
+          <Route path="/quizzes/:quizId" element={<RequireRole roles={['etudiant']}><QuizPlayer /></RequireRole>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </div>

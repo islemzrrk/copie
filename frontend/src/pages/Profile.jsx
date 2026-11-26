@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import AuthCard from '../components/AuthCard';
 import Field from '../components/Field';
 import { Check } from '../components/Marks';
+import TeachingForm from '../components/TeachingForm';
+import AttestationCard from '../components/AttestationCard';
 
 const ROLE_LABELS = { etudiant: 'Étudiant', enseignant: 'Enseignant', admin: 'Administrateur' };
 
@@ -43,7 +45,7 @@ export default function Profile() {
   const since = new Date(user.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
-    <AuthCard title="Mon profil" subtitle={`Compte créé le ${since}.`}>
+    <AuthCard wide={user.role === 'enseignant'} title="Mon profil" subtitle={`Compte créé le ${since}.`}>
       <dl className="mb-6 grid gap-2">
         <div>
           <dt className="inline text-ink-soft">Rôle : </dt>
@@ -58,8 +60,8 @@ export default function Profile() {
         {user.role === 'enseignant' && (
           <>
             <div>
-              <dt className="inline text-ink-soft">Matières : </dt>
-              <dd className="inline font-semibold">{user.matieres?.join(', ') || 'Non renseignées'}</dd>
+              <dt className="inline text-ink-soft">Matière : </dt>
+              <dd className="inline font-semibold">{user.matieres?.join(', ') || 'Non renseignée'}</dd>
             </div>
             <div>
               <dt className="inline text-ink-soft">Niveaux : </dt>
@@ -89,6 +91,9 @@ export default function Profile() {
           <button type="button" className="btn btn-ghost" onClick={logout}>Se déconnecter</button>
         </div>
       </form>
+
+      {user.role === 'enseignant' && <TeachingForm user={user} setUser={setUser} />}
+      {user.role === 'enseignant' && <AttestationCard user={user} setUser={setUser} />}
     </AuthCard>
   );
 }

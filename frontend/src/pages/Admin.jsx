@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { Check, Cross } from '../components/Marks';
+import { openInTab } from '../lib/files';
 
 const TABS = [
   ['en_attente', 'En attente'],
@@ -16,14 +17,37 @@ const EMPTY = {
   refuse: 'Aucun compte refusé.',
 };
 
+function AttestationLink({ user }) {
+  const [error, setError] = useState('');
+  if (!user.attestation) {
+    return <p className="text-sm font-semibold text-pen">Attestation de CAPES : non déposée</p>;
+  }
+  const view = async () => {
+    setError('');
+    try {
+      await openInTab(() => api.adminAttestation(user.id), user.attestation.nom);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span>Attestation de CAPES : <span className="font-semibold">{user.attestation.nom}</span></span>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={view}>Voir</button>
+      {error && <span role="alert" className="font-semibold text-pen">{error}</span>}
+    </div>
+  );
+}
+
 function Details({ u }) {
   if (u.role === 'etudiant') {
     return <p className="text-sm">Niveau : <span className="font-semibold">{u.niveau?.libelle || 'Non renseigné'}</span></p>;
   }
   return (
     <div className="grid gap-0.5 text-sm">
-      <p>Matières : <span className="font-semibold">{u.matieres.join(', ') || 'Non renseignées'}</span></p>
+      <p>Matière : <span className="font-semibold">{u.matieres.join(', ') || 'Non renseignée'}</span></p>
       <p>Niveaux : <span className="font-semibold">{u.niveaux.map((n) => n.libelle).join(', ') || 'Non renseignés'}</span></p>
+      <AttestationLink user={u} />
     </div>
   );
 }

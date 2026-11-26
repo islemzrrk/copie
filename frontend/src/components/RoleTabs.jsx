@@ -6,7 +6,7 @@ const ROLES = [
     id: 'etudiant',
     label: 'Étudiant',
     items: [
-      'S’inscrire avec son niveau : lycée (1ère, 2ème, 3ème année, Bac) ou faculté',
+      'S’inscrire avec son année au lycée : 1ère, 2ème, 3ème année ou Bac',
       'Consulter le catalogue et s’inscrire à un cours',
       'Passer un quiz avec minuteur',
       'Recevoir la correction et le score tout de suite',
@@ -18,7 +18,7 @@ const ROLES = [
     id: 'enseignant',
     label: 'Enseignant',
     items: [
-      'Indiquer ses matières et ses niveaux d’enseignement',
+      'Choisir sa matière et ses niveaux d’enseignement',
       'Créer, publier et gérer ses cours',
       'Ajouter des ressources : PDF, vidéo ou lien',
       'Créer des quiz avec durée, disponibilité et tentatives',

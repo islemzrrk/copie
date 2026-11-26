@@ -26,7 +26,12 @@ export default function Home() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             {user ? (
-              <Link to="/profile" className="btn btn-primary">Mon profil</Link>
+              <>
+                {user.role === 'etudiant' && <Link to="/courses" className="btn btn-primary">Voir les cours</Link>}
+                {user.role === 'enseignant' && <Link to="/my-courses" className="btn btn-primary">Mes cours</Link>}
+                {user.role === 'admin' && <Link to="/admin" className="btn btn-primary">Administration</Link>}
+                <Link to="/profile" className="btn btn-ghost">Mon profil</Link>
+              </>
             ) : (
               <>
                 <Link to="/register" className="btn btn-primary">Créer un compte</Link>
