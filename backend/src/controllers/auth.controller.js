@@ -1,11 +1,28 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
+const path = require('path');
+const { validatePassword } = require('../lib/password');
+const storage = require('../lib/storage');
+const { ATTESTATION_TYPES } = require('../middlewares/upload');
+const { fixFileName } = require('../lib/attestation');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Un compte administrateur ne peut pas etre cree depuis l'inscription publique.
 const SELF_REGISTER_ROLES = ['etudiant', 'enseignant'];
 const uniq = (list) => [...new Set(list)];
+
+// En multipart, les listes arrivent sous forme de texte JSON : '["lycee_1","lycee_bac"]'
+function asList(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== 'string') return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 function signToken(user) {
   if (!process.env.JWT_SECRET) {
@@ -22,7 +39,7 @@ function publicUser(row) {
 
 // POST /api/auth/register
 // Etudiant : { niveau: 'lycee_1' | 'lycee_2' | 'lycee_3' | 'lycee_bac' | 'fac' }
-// Enseignant : { niveaux: [codes], matieres: [ids] } (au moins un de chaque)
+// Enseignant : { matiere_id: id (une seule matiere), niveaux: [codes] (au moins un) }
 // Le compte est cree « en_attente » : un administrateur doit le valider.
 async function register(req, res) {
   try {
@@ -31,11 +48,15 @@ async function register(req, res) {
     if (!nom || !email || !mot_de_passe || !role) {
       return res.status(400).json({ message: 'Tous les champs sont obligatoires.' });
     }
+    if ([nom, email, mot_de_passe, role].some((v) => typeof v !== 'string')) {
+      return res.status(400).json({ message: 'Données invalides.' });
+    }
     if (!EMAIL_REGEX.test(email)) {
       return res.status(400).json({ message: 'Adresse e-mail invalide.' });
     }
-    if (mot_de_passe.length < 8) {
-      return res.status(400).json({ message: 'Le mot de passe doit contenir au moins 8 caractères.' });
+    const passwordError = validatePassword(mot_de_passe, nom);
+    if (passwordError) {
+      return res.status(400).json({ message: passwordError });
     }
     if (!SELF_REGISTER_ROLES.includes(role)) {
       return res.status(400).json({ message: 'Rôle invalide (etudiant ou enseignant).' });
@@ -47,25 +68,28 @@ async function register(req, res) {
 
     if (role === 'etudiant') {
       if (!niveau || typeof niveau !== 'string') {
-        return res.status(400).json({ message: 'Choisissez votre niveau : lycée (avec l’année) ou faculté.' });
+        return res.status(400).json({ message: 'Choisissez votre année au lycée.' });
       }
       niveauCode = niveau;
     } else {
-      const rawNiveaux = Array.isArray(req.body.niveaux) ? req.body.niveaux : [];
-      const rawMatieres = Array.isArray(req.body.matieres) ? req.body.matieres : [];
+      const rawNiveaux = asList(req.body.niveaux);
+      const matiereId = Number(req.body.matiere_id);
       niveauxList = uniq(rawNiveaux.filter((x) => typeof x === 'string'));
-      matieresList = uniq(rawMatieres.map(Number).filter(Number.isInteger));
-      if (matieresList.length === 0) {
-        return res.status(400).json({ message: 'Choisissez au moins une matière.' });
+      if (!Number.isInteger(matiereId) || matiereId <= 0) {
+        return res.status(400).json({ message: 'Choisissez votre matière (une seule par enseignant).' });
       }
+      matieresList = [matiereId];
       if (niveauxList.length === 0) {
         return res.status(400).json({ message: 'Choisissez au moins un niveau.' });
+      }
+      if (!req.file) {
+        return res.status(400).json({ message: 'Déposez votre attestation de CAPES (PDF, JPG ou PNG, 10 Mo maximum).' });
       }
     }
 
     // Les niveaux et matieres doivent exister en base.
     const codes = role === 'etudiant' ? [niveauCode] : niveauxList;
-    const knownCodes = await pool.query('SELECT code FROM niveaux WHERE code = ANY($1::varchar[])', [codes]);
+    const knownCodes = await pool.query('SELECT code FROM niveaux WHERE actif AND code = ANY($1::varchar[])', [codes]);
     if (knownCodes.rowCount !== codes.length) {
       return res.status(400).json({ message: 'Niveau invalide.' });
     }
@@ -76,15 +100,30 @@ async function register(req, res) {
       }
     }
 
+    // Attestation de CAPES : envoyee dans le stockage (disque ou cloud) avant la creation du compte
+    let attestation = null;
+    if (role === 'enseignant') {
+      const info = ATTESTATION_TYPES[path.extname(req.file.filename).toLowerCase()];
+      attestation = {
+        cle: req.file.filename,
+        nom: fixFileName(req.file.originalname),
+        stockage: await storage.save(req.file, info.mime),
+      };
+    }
+
     const hash = await bcrypt.hash(mot_de_passe, 10);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       const inserted = await client.query(
-        `INSERT INTO users (nom, email, mot_de_passe, role, niveau_code)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO users (nom, email, mot_de_passe, role, niveau_code,
+                            attestation_cle, attestation_nom, attestation_stockage, attestation_le)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          RETURNING id, nom, email, role, statut`,
-        [nom.trim(), email.trim().toLowerCase(), hash, role, niveauCode]
+        [
+          nom.trim(), email.trim().toLowerCase(), hash, role, niveauCode,
+          attestation?.cle ?? null, attestation?.nom ?? null, attestation?.stockage ?? null, attestation ? new Date() : null,
+        ]
       );
       const user = inserted.rows[0];
 
@@ -106,6 +145,7 @@ async function register(req, res) {
       });
     } catch (err) {
       await client.query('ROLLBACK');
+      if (attestation) await storage.remove(attestation.cle, attestation.stockage);
       throw err;
     } finally {
       client.release();

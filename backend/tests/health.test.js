@@ -1,7 +1,7 @@
 const request = require('supertest');
 const app = require('../src/app');
 
-const base = { nom: 'Test', email: 'test@exemple.com', mot_de_passe: 'motdepasse123' };
+const base = { nom: 'Test', email: 'test@exemple.com', mot_de_passe: 'Soleil#2026' };
 
 describe('API', () => {
   test('GET /api/health renvoie ok', async () => {
@@ -28,7 +28,7 @@ describe('API', () => {
   test('Inscription enseignant sans matière renvoie 400', async () => {
     const res = await request(app)
       .post('/api/auth/register')
-      .send({ ...base, role: 'enseignant', niveaux: ['fac'], matieres: [] });
+      .send({ ...base, role: 'enseignant', niveaux: ['lycee_bac'] });
     expect(res.statusCode).toBe(400);
     expect(res.body.message).toMatch(/matière/);
   });
@@ -36,7 +36,7 @@ describe('API', () => {
   test('Inscription enseignant sans niveau renvoie 400', async () => {
     const res = await request(app)
       .post('/api/auth/register')
-      .send({ ...base, role: 'enseignant', niveaux: [], matieres: [1] });
+      .send({ ...base, role: 'enseignant', matiere_id: 1, niveaux: [] });
     expect(res.statusCode).toBe(400);
     expect(res.body.message).toMatch(/niveau/);
   });

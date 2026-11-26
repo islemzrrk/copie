@@ -4,7 +4,7 @@ const pool = require('../config/db');
 async function getReference(req, res) {
   try {
     const [niveaux, matieres] = await Promise.all([
-      pool.query('SELECT code, libelle FROM niveaux ORDER BY ordre'),
+      pool.query('SELECT code, libelle FROM niveaux WHERE actif ORDER BY ordre'),
       pool.query('SELECT id, nom FROM matieres ORDER BY nom'),
     ]);
     return res.json({ niveaux: niveaux.rows, matieres: matieres.rows });

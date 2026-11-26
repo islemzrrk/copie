@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { getProfile, listByStatut, countByStatut } = require('../lib/userQueries');
+const { sendAttestation } = require('../lib/attestation');
 
 const STATUTS = ['en_attente', 'valide', 'refuse'];
 
@@ -31,6 +32,13 @@ async function setStatut(req, res) {
       return res.status(400).json({ message: 'Statut invalide (valide ou refuse).' });
     }
 
+    if (statut === 'valide') {
+      const target = (await pool.query('SELECT role, attestation_cle FROM users WHERE id = $1', [id])).rows[0];
+      if (target && target.role === 'enseignant' && !target.attestation_cle) {
+        return res.status(400).json({ message: 'Impossible de valider : cet enseignant n’a pas déposé d’attestation de CAPES.' });
+      }
+    }
+
     const cleanMotif =
       statut === 'refuse' && typeof motif === 'string' && motif.trim() ? motif.trim().slice(0, 300) : null;
 
@@ -50,4 +58,21 @@ async function setStatut(req, res) {
   }
 }
 
-module.exports = { listUsers, setStatut };
+// GET /api/admin/users/:id/attestation[?inline=1] : attestation de CAPES d'un enseignant
+async function downloadAttestation(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ message: 'Identifiant invalide.' });
+    const row = (await pool.query(
+      `SELECT attestation_cle, attestation_nom, attestation_stockage FROM users WHERE id = $1 AND role = 'enseignant'`,
+      [id]
+    )).rows[0];
+    if (!row?.attestation_cle) return res.status(404).json({ message: 'Aucune attestation déposée.' });
+    return sendAttestation(res, row, req.query.inline === '1');
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ message: 'Erreur serveur.' });
+  }
+}
+
+module.exports = { listUsers, setStatut, downloadAttestation };

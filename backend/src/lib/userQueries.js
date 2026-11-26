@@ -3,12 +3,16 @@ const pool = require('../config/db');
 // Profil complet : niveau (étudiant), niveaux et matières (enseignant).
 const SELECT_USERS = `
   SELECT u.id, u.nom, u.email, u.role, u.statut, u.motif_refus, u.created_at,
-         u.niveau_code, n.libelle AS niveau_libelle,
+         u.niveau_code, n.libelle AS niveau_libelle, u.attestation_nom, u.attestation_le,
          COALESCE((
            SELECT json_agg(json_build_object('code', nv.code, 'libelle', nv.libelle) ORDER BY nv.ordre)
            FROM enseignant_niveaux en JOIN niveaux nv ON nv.code = en.niveau_code
            WHERE en.user_id = u.id
          ), '[]'::json) AS niveaux,
+         COALESCE((
+           SELECT json_agg(em.matiere_id ORDER BY em.matiere_id)
+           FROM enseignant_matieres em WHERE em.user_id = u.id
+         ), '[]'::json) AS matiere_ids,
          COALESCE((
            SELECT json_agg(m.nom ORDER BY m.nom)
            FROM enseignant_matieres em JOIN matieres m ON m.id = em.matiere_id
@@ -18,8 +22,12 @@ const SELECT_USERS = `
   LEFT JOIN niveaux n ON n.code = u.niveau_code`;
 
 function format(row) {
-  const { niveau_code, niveau_libelle, ...rest } = row;
-  return { ...rest, niveau: niveau_code ? { code: niveau_code, libelle: niveau_libelle } : null };
+  const { niveau_code, niveau_libelle, attestation_nom, attestation_le, ...rest } = row;
+  return {
+    ...rest,
+    niveau: niveau_code ? { code: niveau_code, libelle: niveau_libelle } : null,
+    attestation: attestation_nom ? { nom: attestation_nom, date: attestation_le } : null,
+  };
 }
 
 async function getProfile(id) {
